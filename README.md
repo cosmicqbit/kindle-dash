@@ -122,10 +122,13 @@ one:
 - `kindle/Dashboard.sh` — scriptlet with `# Name:` / `# Icon:` metadata. The
   icon cover is a 300×400 thumbnail of the dashboard itself
   (`kindle/icon.png`).
-- Tapping it triggers a **quick fresh**: it runs
-  `/mnt/us/dashboard/update.sh` a few seconds later (after the framework's
-  post-launch redraw), so the *latest* render is fetched and painted over
-  whatever was on screen.
+- Tapping it enters **dashboard mode**: the framework is stopped (so the
+  reader can't redraw its "cover page" over the image, and touches become
+  inert), then the latest render is fetched and painted full-screen.
+
+**Exiting dashboard mode:** hold the power button ~15 s (force reboot → normal
+Kindle UI), or run `ssh kindle 'initctl start framework'`. The 15-minute cron
+keeps refreshing the screen either way.
 
 Install:
 
