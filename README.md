@@ -173,6 +173,23 @@ ssh kindle 'mount -o remount,ro / && initctl start dashboard'
 > re-run this step after an update if refreshes stop. The crontab and script on
 > `/mnt/us` survive updates.
 
+### Crash dumps on the home screen
+
+If the framework ever crashes (e.g. during framework restarts), it writes
+`cvm_*.tgz` dumps into `/mnt/us/documents/` which the scanner shows as books.
+Purge them — files, sidecars, and catalog rows:
+
+```bash
+ssh kindle 'initctl stop framework'
+ssh kindle 'rm -f /mnt/us/documents/cvm_*.tgz; rm -rf /mnt/us/documents/cvm_*.sdr'
+ssh kindle 'initctl start framework'   # scanner drops their stale rows
+```
+
+**Never delete `JAILBROKEN.txt`** while glob-cleaning `*.txt` files — it is the
+KMC jailbreak marker (`Winterbreak2 Jailbreak`). If lost, restore it exactly as
+the installer writes it (`You are jailbroken! / (jb.sh v2.6.0) / … /
+Winterbreak2 Jailbreak` — 108 bytes) or re-run the KMC hotfix.
+
 ### 4. Keep the dashboard visible permanently
 
 `update.sh` runs `lipc-set-prop com.lab126.powerd preventScreenSaver 1` on every
