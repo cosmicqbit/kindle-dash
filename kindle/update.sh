@@ -13,6 +13,15 @@ URL="https://raw.githubusercontent.com/cosmicqbit/kindle-dash/main/output/dashbo
 TMP="/tmp/dashboard.png"
 LOG="/mnt/us/dashboard/last-update.log"
 
+# Wake WiFi if the firmware culled it while idle (no-op when already connected)
+lipc-set-prop com.lab126.wifid enable 1 2>/dev/null
+i=0
+while [ $i -lt 10 ]; do
+  [ "$(lipc-get-prop com.lab126.wifid cmState 2>/dev/null)" = "CONNECTED" ] && break
+  sleep 2
+  i=$((i+1))
+done
+
 # Retry with -k for firmware with outdated CA bundles.
 curl -sL --max-time 60 "$URL" -o "$TMP" || curl -skL --max-time 60 "$URL" -o "$TMP"
 
