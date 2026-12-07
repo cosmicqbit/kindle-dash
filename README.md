@@ -113,6 +113,33 @@ blip never flashes a broken screen), re-asserts `preventScreenSaver`, flashes a
 full clear (`eips -c`) to kill ghosting, then draws, and appends a line to
 `/mnt/us/dashboard/last-update.log` for debugging.
 
+### 5. Home-screen icon (tap to show + quick refresh)
+
+The KMC-patched framework treats shell scripts in `/mnt/us/documents/*.sh` as
+launchable home-screen icons (that's how the KOReader icon works). We install
+one:
+
+- `kindle/Dashboard.sh` — scriptlet with `# Name:` / `# Icon:` metadata. The
+  icon cover is a 300×400 thumbnail of the dashboard itself
+  (`kindle/icon.png`).
+- Tapping it triggers a **quick fresh**: it runs
+  `/mnt/us/dashboard/update.sh` a few seconds later (after the framework's
+  post-launch redraw), so the *latest* render is fetched and painted over
+  whatever was on screen.
+
+Install:
+
+```bash
+scp kindle/Dashboard.sh kindle:/mnt/us/documents/Dashboard.sh
+scp kindle/icon.png kindle:/mnt/us/documents/Dashboard.sh.sdr/icon.png
+```
+
+If the icon doesn't appear on the home screen, force a framework restart
+(`ssh kindle 'initctl restart framework'`). On stubborn firmware, the content
+catalog (`/var/local/cc.db`) can be seeded manually by cloning the KOReader.sh
+`Entries` row with the new location (the row's `p_cdeKey` is
+`*` + `sha1(location)`).
+
 ### How it behaves on the device (read this!)
 
 The dashboard is **not an app** — there is nothing to launch or open. It's an
