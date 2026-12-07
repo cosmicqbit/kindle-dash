@@ -35,6 +35,11 @@ jobs:
 
       - name: Render dashboard
         run: node generate.js
+        env:
+          # Target Kindle panel: 600x800 (167 PPI). Layout renders at 1072x1448
+          # internally and downscales for crisp output.
+          WIDTH: '600'
+          HEIGHT: '800'
 
       - name: Commit updated dashboard
         run: |

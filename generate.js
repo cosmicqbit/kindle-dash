@@ -27,6 +27,11 @@ import sharp from 'sharp';
 const env = process.env;
 
 const CFG = {
+  // Internal layout canvas — the template is tuned for 1072x1448 and always
+  // renders there, then downscales to the device resolution below.
+  renderWidth: Number(env.RENDER_W || 1072),
+  renderHeight: Number(env.RENDER_H || 1448),
+  // Final output resolution (the Kindle's native panel size).
   width: Number(env.WIDTH || 1072),
   height: Number(env.HEIGHT || 1448),
   scale: Number(env.SCALE || 2),
@@ -213,8 +218,8 @@ function buildTokens(aladhan, weather) {
   const lo = Math.round(weather.daily.temperature_2m_min[0]);
 
   const tokens = {
-    PAGE_W: String(CFG.width),
-    PAGE_H: String(CFG.height),
+    PAGE_W: String(CFG.renderWidth),
+    PAGE_H: String(CFG.renderHeight),
     LOCATION: CFG.city,
     PRAYER_LOCATION: CFG.city,
     HIJRI_DAY: String(Number(h.day)),
@@ -260,20 +265,26 @@ async function render(htmlPath) {
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({
-      viewport: { width: CFG.width, height: CFG.height },
+      viewport: { width: CFG.renderWidth, height: CFG.renderHeight },
       deviceScaleFactor: CFG.scale,
     });
     await page.goto(`file://${htmlPath}`, { waitUntil: 'networkidle', timeout: 60000 });
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(150);
-    return await page.screenshot({ clip: { x: 0, y: 0, width: CFG.width, height: CFG.height } });
+    return await page.screenshot({
+      clip: { x: 0, y: 0, width: CFG.renderWidth, height: CFG.renderHeight },
+    });
   } finally {
     await browser.close();
   }
 }
 
 async function postProcess(png) {
-  let img = sharp(png).resize(CFG.width, CFG.height, { kernel: 'lanczos3' });
+  let img = sharp(png);
+  if (CFG.width !== CFG.renderWidth || CFG.height !== CFG.renderHeight) {
+    // downscale (supersampled) to the device's native panel resolution
+    img = img.resize(CFG.width, CFG.height, { kernel: 'lanczos3' });
+  }
   if (CFG.contrast) img = img.linear(CFG.contrast, 128 * (1 - CFG.contrast));
   img = img.grayscale(true).toColourspace('b-w'); // 8-bit grayscale, single channel
   if (CFG.threshold !== null) img = img.threshold(CFG.threshold);
@@ -286,7 +297,7 @@ async function postProcess(png) {
 
 async function main() {
   console.log(
-    `[config] ${CFG.width}x${CFG.height} @${CFG.scale}x | ${CFG.city}, ${CFG.country} | method=${CFG.method} school=${CFG.school} | tz=${CFG.timezone}`
+    `[config] layout ${CFG.renderWidth}x${CFG.renderHeight} @${CFG.scale}x -> out ${CFG.width}x${CFG.height} | ${CFG.city}, ${CFG.country} | method=${CFG.method} school=${CFG.school} | tz=${CFG.timezone}`
   );
 
   const [aladhan, weather] = await Promise.all([getPrayerTimes(), getWeather()]);

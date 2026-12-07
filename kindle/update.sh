@@ -4,18 +4,26 @@
 # internet access (repo must be public).
 #
 # Install:
-#   1. Copy this file to /mnt/us/dashboard/update.sh  (chmod +x)
+#   1. Copy this file to /mnt/us/dashboard/update.sh
 #   2. Add to crontab over SSH (`crontab -e`):
-#        0 * * * * /bin/sh /mnt/us/dashboard/update.sh
-#   3. Optional: keep the dashboard visible 24/7 (no screensaver):
-#        lipc-set-prop com.lab126.powerd preventScreenSaver 1
+#        5,35 * * * * /bin/sh /mnt/us/dashboard/update.sh
+#   3. Ensure crond runs at boot (see repo README).
 
 URL="https://raw.githubusercontent.com/cosmicqbit/kindle-dash/main/output/dashboard.png"
 TMP="/tmp/dashboard.png"
+LOG="/mnt/us/dashboard/last-update.log"
+
+# Retry with -k for firmware with outdated CA bundles.
+curl -sL --max-time 60 "$URL" -o "$TMP" || curl -skL --max-time 60 "$URL" -o "$TMP"
 
 # Only redraw when the fetch succeeded and produced a non-empty file,
 # so a network blip never flashes a broken/blank screen.
-curl -sL "$URL" -o "$TMP" && [ -s "$TMP" ] && {
+if [ -s "$TMP" ]; then
+  # keep the dashboard visible 24/7 (re-asserted on every refresh; reset on reboot)
+  lipc-set-prop com.lab126.powerd preventScreenSaver 1
   eips -c
   eips -g "$TMP"
-}
+  echo "$(date '+%F %T') ok $(wc -c < "$TMP") bytes" >> "$LOG"
+else
+  echo "$(date '+%F %T') FAILED to fetch $URL" >> "$LOG"
+fi
