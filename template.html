@@ -6,7 +6,7 @@
 <title>Kindle Dashboard</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --w: {{PAGE_W}}px;
@@ -21,7 +21,7 @@
     --tint:#E8DAB6;
     --tint-line:#6E5F3C;
     --wave:#E8E6DF;
-    --serif:'Playfair Display', Georgia, 'Times New Roman', serif;
+    --serif:'Bitter', 'Source Serif Pro', Georgia, serif;
     --sans:'Inter', -apple-system, 'Helvetica Neue', Arial, sans-serif;
   }
   *{ margin:0; padding:0; box-sizing:border-box; }
@@ -41,32 +41,21 @@
     overflow:hidden;
   }
 
-  /* ---------- Status bar ---------- */
-  .statusbar{
-    position:absolute; top:0; left:0; right:0;
-    display:flex; align-items:center; justify-content:space-between;
-    padding:24px 44px 0 44px;
-    z-index:5;
-  }
-  .sb-title{ font-size:27px; font-weight:700; letter-spacing:.2px; }
-  .sb-right{ display:flex; align-items:center; gap:12px; }
-  .sb-pct{ font-family:var(--sans); font-size:22px; font-weight:600; letter-spacing:.3px; }
-
   /* ---------- Clouds ---------- */
   .clouds{ position:absolute; top:0; left:0; width:var(--w); height:150px; z-index:1; }
   .clouds svg{ position:absolute; overflow:visible; }
 
   /* ---------- Header row ---------- */
   .header-row{
-    position:absolute; top:178px; left:44px; right:44px;
+    position:absolute; top:164px; left:44px; right:44px;
     display:flex; align-items:stretch; z-index:2;
   }
-  .hijri-block{ flex:1.28; padding-top:4px; }
+  .hijri-block{ flex:1.35; padding-top:4px; }
   .hb-label{ display:flex; align-items:center; gap:12px; font-size:25px; font-weight:700; }
-  .hb-date{ font-size:45px; font-weight:800; letter-spacing:-.4px; margin-top:10px; line-height:1.12; white-space:nowrap; }
+  .hb-date{ font-size:40px; font-weight:800; letter-spacing:-.5px; margin-top:10px; line-height:1.15; white-space:nowrap; }
   .hb-greg{ display:flex; align-items:center; gap:11px; margin-top:14px; font-family:var(--sans); font-size:21px; font-weight:500; color:var(--ink2); letter-spacing:.2px; }
   .v-divider{ width:1.5px; background:var(--line); margin:6px 34px 6px 30px; }
-  .loc-block{ flex:1; }
+  .loc-block{ flex:.95; }
   .lb-place{ display:flex; align-items:center; gap:10px; font-size:27px; font-weight:700; }
   .lb-weather{ display:flex; align-items:center; gap:20px; margin-top:18px; }
   .wx-slot{ width:86px; height:74px; flex:none; }
@@ -88,7 +77,7 @@
     overflow:hidden;
   }
 
-  .prayer-card{ top:382px; height:282px; padding:28px 30px 0 30px; }
+  .prayer-card{ top:368px; height:282px; padding:28px 30px 0 30px; }
   .pc-head{ display:flex; align-items:center; gap:16px; }
   .pc-head h2{ font-size:31px; font-weight:800; letter-spacing:-.2px; }
   .pc-head h2 span{ font-size:24px; font-weight:600; color:var(--ink2); }
@@ -105,7 +94,7 @@
   .p-ap{ font-size:19px; font-weight:600; letter-spacing:2.5px; margin-top:6px; color:var(--ink2); }
 
   /* ---------- Row 2 : sun + prohibited ---------- */
-  .sun-card{ left:44px; width:392px; top:688px; height:308px; padding:32px 30px 0 30px; }
+  .sun-card{ left:44px; width:392px; top:672px; height:308px; padding:32px 30px 0 30px; }
   .sun-row{ display:flex; align-items:center; gap:24px; }
   .sun-row svg{ width:64px; height:46px; flex:none; overflow:visible; }
   .s-label{ font-size:27px; font-weight:700; }
@@ -113,7 +102,7 @@
   .sun-divider{ height:1.3px; background:var(--line); opacity:.8; margin:30px -30px 30px -30px; }
   .sun-wave{ position:absolute; bottom:0; left:0; width:100%; }
 
-  .prohibited-card{ left:468px; right:44px; top:688px; height:308px; padding:30px 34px 0 34px; }
+  .prohibited-card{ left:468px; right:44px; top:672px; height:308px; padding:30px 34px 0 34px; }
   .pro2-head{ display:flex; align-items:center; gap:16px; }
   .pro2-head h2{ font-size:31px; font-weight:800; letter-spacing:-.2px; }
   .prot-rows{ margin-top:26px; }
@@ -131,7 +120,7 @@
   }
 
   /* ---------- Fasting card ---------- */
-  .fasting-card{ top:1028px; height:160px; padding:0 34px; display:flex; align-items:center; gap:26px; }
+  .fasting-card{ top:1014px; height:160px; padding:0 34px; display:flex; align-items:center; gap:26px; }
   .f-sec{ display:flex; align-items:center; gap:16px; }
   .f-sec h2{ font-size:31px; font-weight:800; letter-spacing:-.2px; white-space:nowrap; }
   .f-div{ width:1.3px; height:78px; background:var(--line); flex:none; }
@@ -144,7 +133,7 @@
 
   /* ---------- Credit + mountains ---------- */
   .credit{
-    position:absolute; right:46px; bottom:224px; z-index:3;
+    position:absolute; right:46px; bottom:232px; z-index:3;
     font-family:var(--sans); font-size:13px; font-weight:600;
     letter-spacing:1.6px; color:#2E2C28;
   }
@@ -154,24 +143,6 @@
 </head>
 <body>
 <div class="page">
-
-  <!-- ============ STATUS BAR ============ -->
-  <header class="statusbar">
-    <div class="sb-title">Dashboard</div>
-    <div class="sb-right">
-      <svg width="27" height="21" viewBox="0 0 26 20" fill="none" aria-hidden="true">
-        <path d="M2.6 7.6 A15.5 15.5 0 0 1 23.4 7.6" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
-        <path d="M6.6 12 A10 10 0 0 1 19.4 12" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
-        <circle cx="13" cy="16.6" r="2.3" fill="#141414"/>
-      </svg>
-      <span class="sb-pct">100%</span>
-      <svg width="44" height="24" viewBox="0 0 44 24" fill="none" aria-hidden="true">
-        <rect x="1.5" y="1.5" width="35" height="21" rx="5.5" stroke="#141414" stroke-width="2.6"/>
-        <rect x="4.6" y="4.6" width="27" height="14.8" rx="3" fill="#141414"/>
-        <path d="M40.5 8.4 V15.6" stroke="#141414" stroke-width="3.2" stroke-linecap="round"/>
-      </svg>
-    </div>
-  </header>
 
   <!-- ============ CLOUDS ============ -->
   <div class="clouds">
