@@ -45,8 +45,8 @@ https://raw.githubusercontent.com/cosmicqbit/kindle-dash/main/output/dashboard.p
 
 | Var        | Default       | Notes                                   |
 | ---------- | ------------- | --------------------------------------- |
-| `WIDTH`    | `1072`        | Output width (px)                       |
-| `HEIGHT`   | `1448`        | Output height (px) — 300 PPI Kindle     |
+| `WIDTH`    | `1072`        | Output width (px) — set to device panel size (this deployment: `600`) |
+| `HEIGHT`   | `1448`        | Output height (px) — set to device panel size (this deployment: `800`) |
 | `SCALE`    | `2`           | Supersampling factor for text crispness |
 | `CITY`     | `Pulwama`     | AlAdhan city                            |
 | `COUNTRY`  | `India`       | AlAdhan country                         |
@@ -79,6 +79,13 @@ use a fine-grained read-only PAT in the Kindle's curl call instead.)
 
 ## Kindle hookup (pull architecture)
 
+**This deployment targets a Kindle Basic-class device with a 600×800 (167 PPI)
+panel** — the workflow renders its 1072×1448 layout internally and downscales
+(`WIDTH=600 HEIGHT=800` env in the workflow). For another Kindle, check its
+panel via `cat /sys/class/graphics/fb0/modes` and set `WIDTH`/`HEIGHT`
+accordingly. The Kindle's clock runs in UTC here, so the `5,35` cron fires
+5 minutes after each GitHub render (which lands at :00/:30 UTC) — always fresh.
+
 ### 1. Test manually over SSH (from your Mac)
 
 ```bash
@@ -89,32 +96,49 @@ eips -g /tmp/dashboard.png
 ```
 
 (If curl complains about old SSL certificates on older firmware, add `-k`, or
-install updated CA certs via KUAL/MRPI.)
+install updated CA certs via KUAL/MRPI. On this device the CA bundle was fine.)
 
-### 2. Automate with cron
-
-Copy `kindle/update.sh` to the Kindle at `/mnt/us/dashboard/update.sh`, then:
+### 2. Install the pull script + cron
 
 ```bash
-chmod +x /mnt/us/dashboard/update.sh
-crontab -e
-# add:
-0 * * * * /bin/sh /mnt/us/dashboard/update.sh
+ssh kindle 'mkdir -p /mnt/us/dashboard /var/spool/cron/crontabs'
+scp kindle/update.sh kindle:/mnt/us/dashboard/update.sh
+
+# production schedule — refresh 5 min after each 30-min CI render
+ssh kindle 'printf "5,35 * * * * /bin/sh /mnt/us/dashboard/update.sh\n" > /tmp/ct && crontab /tmp/ct && crontab -l'
 ```
 
-The script only redraws when the fetch produced a non-empty file, so a network
-blip never flashes a broken screen. Hourly redraws are gentle on the e-ink;
-`eips -c` clears ghosting each refresh.
+The script only redraws when the fetch produced a non-empty file (so a network
+blip never flashes a broken screen), re-asserts `preventScreenSaver`, flashes a
+full clear (`eips -c`) to kill ghosting, then draws, and appends a line to
+`/mnt/us/dashboard/last-update.log` for debugging.
 
-### 3. Keep the dashboard visible permanently
+### 3. Make crond survive reboots (upstart job)
 
-Disable the screensaver (add to your startup script or run once over SSH):
+The stock firmware starts no cron daemon. `kindle/dashboard.conf` supervises
+busybox `crond` under upstart (`respawn` included). The rootfs is ext3 mounted
+read-only, so remount to install:
 
 ```bash
-lipc-set-prop com.lab126.powerd preventScreenSaver 1
+ssh kindle 'mount -o remount,rw /'
+scp kindle/dashboard.conf kindle:/etc/upstart/dashboard.conf
+ssh kindle 'mount -o remount,ro / && initctl start dashboard'
 ```
 
-To revert: `lipc-set-prop com.lab126.powerd preventScreenSaver 0`.
+> ⚠️ OTA firmware updates can wipe `/etc/upstart/dashboard.conf` (rootfs) —
+> re-run this step after an update if refreshes stop. The crontab and script on
+> `/mnt/us` survive updates.
+
+### 4. Keep the dashboard visible permanently
+
+`update.sh` runs `lipc-set-prop com.lab126.powerd preventScreenSaver 1` on every
+refresh, so the display never sleeps to the book-cover screensaver. To revert:
+
+```bash
+lipc-set-prop com.lab126.powerd preventScreenSaver 0
+```
+
+Trade-off: the device no longer sleeps, so expect more frequent charging.
 
 ## Repo layout
 
@@ -123,5 +147,6 @@ To revert: `lipc-set-prop com.lab126.powerd preventScreenSaver 0`.
 ├── generate.js                          # fetch → inject → screenshot → grayscale
 ├── output/dashboard.png                 # the committed dashboard (latest render)
 ├── kindle/update.sh                     # Kindle-side cron pull script
+├── kindle/dashboard.conf                # upstart job supervising crond at boot
 └── .github/workflows/update-dashboard.yml
 ```
