@@ -201,7 +201,9 @@ function buildTokens(aladhan, weather) {
   const zawalStart = prayers.DHUHR - 15;
   const afterFajr = `until ${fmt12(sunrise).full}`;
   const zawal = `${fmt12(zawalStart).t} – ${fmt12(prayers.DHUHR).full}`;
-  const afterAsr = `until ${fmt12(sunset).full}`;
+  // Before Maghrib: [Maghrib - 20 min] – [exact Maghrib]
+  const beforeMaghribStart = prayers.MAGHRIB - 20;
+  const beforeMaghrib = `${fmt12(beforeMaghribStart).t} – ${fmt12(prayers.MAGHRIB).full}`;
 
   // --- fasting: Suhoor = exact Fajr, Iftaar = exact Maghrib ---
   const suhoor = fmt12(prayers.FAJR).full;
@@ -236,7 +238,7 @@ function buildTokens(aladhan, weather) {
     SUNSET: fmt12(sunset).full,
     AFTER_FAJR: afterFajr.replace('until ', ''),
     ZAVAL: zawal,
-    AFTER_ASR: afterAsr.replace('until ', ''),
+    BEFORE_MAGHRIB: beforeMaghrib,
     SUHOOR: suhoor,
     IFTAAR: iftaar,
   };

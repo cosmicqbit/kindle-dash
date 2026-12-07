@@ -38,7 +38,7 @@ https://raw.githubusercontent.com/cosmicqbit/kindle-dash/main/output/dashboard.p
   Fajr, Dhuhr, Asr, Maghrib, Isha, Sunrise, Sunset.
 - `Suhoor (End)` = exact Fajr · `Iftaar` = exact Maghrib.
 - Prohibited windows: `After Fajr → until Sunrise`, `Zawāl = Dhuhr − 15 min →
-  Dhuhr`, `After Asr → until Sunset`.
+  Dhuhr`, `Before Maghrib = Maghrib − 20 min → Maghrib`.
 - The upcoming prayer pill and the Zawāl row get an e-ink-friendly highlight.
 
 ## Configuration (env vars, all optional)
