@@ -13,6 +13,17 @@ URL="https://raw.githubusercontent.com/cosmicqbit/kindle-dash/main/output/dashbo
 TMP="/tmp/dashboard.png"
 LOG="/mnt/us/dashboard/last-update.log"
 
+# Keep SSH reachable after reboots: the Kindle's dropbear (from KOReader's
+# tools) is not a boot service, so the cron re-starts it if it died, and
+# re-adds the firewall accept rules (iptables is cleared at boot).
+if [ -x /mnt/us/koreader/dropbear ] && ! pgrep -f "dropbear.*2222" >/dev/null 2>&1; then
+  (cd /mnt/us/koreader && ./dropbear -R -p 2222 -P /tmp/dropbear_kindledash.pid 2>/dev/null)
+fi
+iptables -C INPUT -p tcp --dport 2222 -j ACCEPT 2>/dev/null || \
+  iptables -A INPUT -p tcp --dport 2222 -j ACCEPT 2>/dev/null
+iptables -C OUTPUT -p tcp --sport 2222 -j ACCEPT 2>/dev/null || \
+  iptables -A OUTPUT -p tcp --sport 2222 -j ACCEPT 2>/dev/null
+
 # Wake WiFi if the firmware culled it while idle (no-op when already connected)
 lipc-set-prop com.lab126.wifid enable 1 2>/dev/null
 i=0
