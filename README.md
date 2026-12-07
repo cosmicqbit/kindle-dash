@@ -104,14 +104,31 @@ install updated CA certs via KUAL/MRPI. On this device the CA bundle was fine.)
 ssh kindle 'mkdir -p /mnt/us/dashboard /var/spool/cron/crontabs'
 scp kindle/update.sh kindle:/mnt/us/dashboard/update.sh
 
-# production schedule — refresh 5 min after each 30-min CI render
-ssh kindle 'printf "5,35 * * * * /bin/sh /mnt/us/dashboard/update.sh\n" > /tmp/ct && crontab /tmp/ct && crontab -l'
+# production schedule — refresh every 15 min, 5 min after each CI render
+ssh kindle 'printf "5,20,35,50 * * * * /bin/sh /mnt/us/dashboard/update.sh\n" > /tmp/ct && crontab /tmp/ct && crontab -l'
 ```
 
 The script only redraws when the fetch produced a non-empty file (so a network
 blip never flashes a broken screen), re-asserts `preventScreenSaver`, flashes a
 full clear (`eips -c`) to kill ghosting, then draws, and appends a line to
 `/mnt/us/dashboard/last-update.log` for debugging.
+
+### How it behaves on the device (read this!)
+
+The dashboard is **not an app** — there is nothing to launch or open. It's an
+image painted straight onto the e-ink panel by cron. Consequences:
+
+- **Don't touch it and it stays forever.** E-ink is persistent; the image just
+  sits there with zero power.
+- **Touching the screen wakes the stock UI underneath** (home screen, KOReader,
+  or an internal screen like the "TRML local test" page) which paints *over*
+  the dashboard. That's expected — nothing broke.
+- **It self-heals**: cron repaints every 15 minutes (`5,20,35,50` past each
+  hour), so the dashboard always returns on its own.
+- **Instant manual refresh from the device**: open **KOReader → tools (wrench
+  icon) → Terminal emulator** and run
+  `/bin/sh /mnt/us/dashboard/update.sh` — the dashboard repaints over
+  whatever is on screen.
 
 ### 3. Make crond survive reboots (upstart job)
 

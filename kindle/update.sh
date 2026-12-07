@@ -6,7 +6,7 @@
 # Install:
 #   1. Copy this file to /mnt/us/dashboard/update.sh
 #   2. Add to crontab over SSH (`crontab -e`):
-#        5,35 * * * * /bin/sh /mnt/us/dashboard/update.sh
+#        5,20,35,50 * * * * /bin/sh /mnt/us/dashboard/update.sh
 #   3. Ensure crond runs at boot (see repo README).
 
 URL="https://raw.githubusercontent.com/cosmicqbit/kindle-dash/main/output/dashboard.png"
