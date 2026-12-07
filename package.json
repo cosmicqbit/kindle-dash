@@ -1,0 +1,17 @@
+{
+  "name": "kindledash",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "8-bit grayscale E-Ink dashboard (Islamic prayer times + weather) for jailbroken Kindle, rendered via Playwright + Sharp.",
+  "scripts": {
+    "generate": "node generate.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "playwright": "^1.49.1",
+    "sharp": "^0.33.5"
+  }
+}

@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kindle Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --w: {{PAGE_W}}px;
+    --h: {{PAGE_H}}px;
+    --paper:#ffffff;
+    --ink:#0F0E0C;
+    --ink2:#39362F;
+    --muted:#6B675D;
+    --line:#181611;
+    --pill:#ECEBE4;
+    --pill-line:#B9B6AB;
+    --tint:#E8DAB6;
+    --tint-line:#6E5F3C;
+    --wave:#E8E6DF;
+    --serif:'Playfair Display', Georgia, 'Times New Roman', serif;
+    --sans:'Inter', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ width:var(--w); height:var(--h); }
+  body{
+    font-family:var(--serif);
+    color:var(--ink);
+    background:var(--paper);
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  .page{
+    position:relative;
+    width:var(--w);
+    height:var(--h);
+    background:var(--paper);
+    overflow:hidden;
+  }
+
+  /* ---------- Status bar ---------- */
+  .statusbar{
+    position:absolute; top:0; left:0; right:0;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:24px 44px 0 44px;
+    z-index:5;
+  }
+  .sb-title{ font-size:27px; font-weight:700; letter-spacing:.2px; }
+  .sb-right{ display:flex; align-items:center; gap:12px; }
+  .sb-pct{ font-family:var(--sans); font-size:22px; font-weight:600; letter-spacing:.3px; }
+
+  /* ---------- Clouds ---------- */
+  .clouds{ position:absolute; top:0; left:0; width:var(--w); height:150px; z-index:1; }
+  .clouds svg{ position:absolute; overflow:visible; }
+
+  /* ---------- Header row ---------- */
+  .header-row{
+    position:absolute; top:178px; left:44px; right:44px;
+    display:flex; align-items:stretch; z-index:2;
+  }
+  .hijri-block{ flex:1.28; padding-top:4px; }
+  .hb-label{ display:flex; align-items:center; gap:12px; font-size:25px; font-weight:700; }
+  .hb-date{ font-size:45px; font-weight:800; letter-spacing:-.4px; margin-top:10px; line-height:1.12; white-space:nowrap; }
+  .hb-greg{ display:flex; align-items:center; gap:11px; margin-top:14px; font-family:var(--sans); font-size:21px; font-weight:500; color:var(--ink2); letter-spacing:.2px; }
+  .v-divider{ width:1.5px; background:var(--line); margin:6px 34px 6px 30px; }
+  .loc-block{ flex:1; }
+  .lb-place{ display:flex; align-items:center; gap:10px; font-size:27px; font-weight:700; }
+  .lb-weather{ display:flex; align-items:center; gap:20px; margin-top:18px; }
+  .wx-slot{ width:86px; height:74px; flex:none; }
+  .wx-slot svg{ width:100%; height:100%; overflow:visible; }
+  .wx-main{ min-width:0; }
+  .wx-temp{ font-size:43px; font-weight:800; line-height:1; letter-spacing:-.5px; white-space:nowrap; }
+  .wx-cond{ font-family:var(--sans); font-size:18px; font-weight:500; color:var(--ink2); margin-top:7px; white-space:nowrap; }
+  .wx-hl{
+    margin-left:auto; padding-left:20px; border-left:1.5px solid var(--line);
+    font-family:var(--sans); font-size:21px; font-weight:600; line-height:1.55; white-space:nowrap;
+  }
+
+  /* ---------- Cards ---------- */
+  .card{
+    position:absolute; left:44px; right:44px;
+    border:1.7px solid var(--line);
+    border-radius:20px;
+    background:var(--paper);
+    overflow:hidden;
+  }
+
+  .prayer-card{ top:382px; height:282px; padding:28px 30px 0 30px; }
+  .pc-head{ display:flex; align-items:center; gap:16px; }
+  .pc-head h2{ font-size:31px; font-weight:800; letter-spacing:-.2px; }
+  .pc-head h2 span{ font-size:24px; font-weight:600; color:var(--ink2); }
+  .pc-grid{ display:flex; margin-top:30px; }
+  .pcell{ flex:1; text-align:center; padding:0 4px; }
+  .pcell + .pcell{ border-left:1.3px solid var(--line); }
+  .pill{
+    display:inline-block; padding:8px 20px; border-radius:999px;
+    background:var(--pill); border:1.3px solid var(--pill-line);
+    font-size:25px; font-weight:700; line-height:1; white-space:nowrap;
+  }
+  .pcell.active .pill{ background:var(--tint); border:1.4px solid var(--tint-line); }
+  .p-time{ font-size:45px; font-weight:800; margin-top:16px; letter-spacing:-.5px; line-height:1; }
+  .p-ap{ font-size:19px; font-weight:600; letter-spacing:2.5px; margin-top:6px; color:var(--ink2); }
+
+  /* ---------- Row 2 : sun + prohibited ---------- */
+  .sun-card{ left:44px; width:392px; top:688px; height:308px; padding:32px 30px 0 30px; }
+  .sun-row{ display:flex; align-items:center; gap:24px; }
+  .sun-row svg{ width:64px; height:46px; flex:none; overflow:visible; }
+  .s-label{ font-size:27px; font-weight:700; }
+  .s-time{ font-size:37px; font-weight:800; letter-spacing:-.3px; margin-top:5px; white-space:nowrap; }
+  .sun-divider{ height:1.3px; background:var(--line); opacity:.8; margin:30px -30px 30px -30px; }
+  .sun-wave{ position:absolute; bottom:0; left:0; width:100%; }
+
+  .prohibited-card{ left:468px; right:44px; top:688px; height:308px; padding:30px 34px 0 34px; }
+  .pro2-head{ display:flex; align-items:center; gap:16px; }
+  .pro2-head h2{ font-size:31px; font-weight:800; letter-spacing:-.2px; }
+  .prot-rows{ margin-top:26px; }
+  .prot-row{
+    display:flex; align-items:center; justify-content:space-between;
+    font-size:25px; font-weight:600; padding:15px 6px;
+  }
+  .prot-row .pv{ font-weight:700; }
+  .prot-row.zawal{
+    background:var(--tint);
+    border:1.2px solid var(--tint-line);
+    border-radius:12px;
+    padding:15px 18px;
+    margin:4px -12px;
+  }
+
+  /* ---------- Fasting card ---------- */
+  .fasting-card{ top:1028px; height:160px; padding:0 34px; display:flex; align-items:center; gap:26px; }
+  .f-sec{ display:flex; align-items:center; gap:16px; }
+  .f-sec h2{ font-size:31px; font-weight:800; letter-spacing:-.2px; white-space:nowrap; }
+  .f-div{ width:1.3px; height:78px; background:var(--line); flex:none; }
+  .f-block{ text-align:center; }
+  .f-label{ font-size:26px; font-weight:700; }
+  .f-label span{ font-family:var(--sans); font-size:17px; font-weight:600; color:var(--ink2); letter-spacing:.3px; }
+  .f-time{ font-size:40px; font-weight:800; letter-spacing:-.3px; margin-top:4px; white-space:nowrap; }
+  .fasting-wave{ position:absolute; bottom:0; left:0; width:100%; }
+  .fasting-card .f-spacer{ flex:1; }
+
+  /* ---------- Credit + mountains ---------- */
+  .credit{
+    position:absolute; right:46px; bottom:224px; z-index:3;
+    font-family:var(--sans); font-size:13px; font-weight:600;
+    letter-spacing:1.6px; color:#2E2C28;
+  }
+  .mountains{ position:absolute; bottom:0; left:0; width:var(--w); z-index:2; }
+  .mountains svg{ display:block; width:100%; height:auto; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ============ STATUS BAR ============ -->
+  <header class="statusbar">
+    <div class="sb-title">Dashboard</div>
+    <div class="sb-right">
+      <svg width="27" height="21" viewBox="0 0 26 20" fill="none" aria-hidden="true">
+        <path d="M2.6 7.6 A15.5 15.5 0 0 1 23.4 7.6" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M6.6 12 A10 10 0 0 1 19.4 12" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="13" cy="16.6" r="2.3" fill="#141414"/>
+      </svg>
+      <span class="sb-pct">100%</span>
+      <svg width="44" height="24" viewBox="0 0 44 24" fill="none" aria-hidden="true">
+        <rect x="1.5" y="1.5" width="35" height="21" rx="5.5" stroke="#141414" stroke-width="2.6"/>
+        <rect x="4.6" y="4.6" width="27" height="14.8" rx="3" fill="#141414"/>
+        <path d="M40.5 8.4 V15.6" stroke="#141414" stroke-width="3.2" stroke-linecap="round"/>
+      </svg>
+    </div>
+  </header>
+
+  <!-- ============ CLOUDS ============ -->
+  <div class="clouds">
+    <svg viewBox="0 0 240 100" style="left:-30px; top:44px; width:250px;">
+      <use href="#cloudsym"/>
+    </svg>
+    <svg viewBox="0 0 240 100" style="left:190px; top:40px; width:100px; opacity:.92;">
+      <use href="#cloudsym"/>
+    </svg>
+    <svg viewBox="0 0 240 100" style="left:472px; top:16px; width:380px;">
+      <use href="#cloudsym"/>
+    </svg>
+    <svg viewBox="0 0 240 100" style="left:926px; top:50px; width:210px;">
+      <use href="#cloudsym"/>
+    </svg>
+  </div>
+
+  <!-- ============ HEADER ROW ============ -->
+  <section class="header-row">
+    <div class="hijri-block">
+      <div class="hb-label">
+        <svg width="28" height="32" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z" fill="#141414"/>
+        </svg>
+        Hijri
+      </div>
+      <div class="hb-date">{{HIJRI_DAY}} {{HIJRI_MONTH}} {{HIJRI_YEAR}}</div>
+      <div class="hb-greg">
+        <svg width="24" height="24" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+          <rect x="3" y="6" width="30" height="27" rx="3.5" stroke="#141414" stroke-width="2.4"/>
+          <path d="M3 14.5 H33" stroke="#141414" stroke-width="2.4"/>
+          <path d="M11 2.5 V9" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M25 2.5 V9" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+          <g fill="#141414">
+            <circle cx="10.5" cy="20.5" r="1.7"/><circle cx="18" cy="20.5" r="1.7"/><circle cx="25.5" cy="20.5" r="1.7"/>
+            <circle cx="10.5" cy="26.5" r="1.7"/><circle cx="18" cy="26.5" r="1.7"/><circle cx="25.5" cy="26.5" r="1.7"/>
+          </g>
+        </svg>
+        {{GREG_DATE}} (IST) &nbsp;·&nbsp; {{GREG_WEEKDAY}}
+      </div>
+    </div>
+
+    <div class="v-divider"></div>
+
+    <div class="loc-block">
+      <div class="lb-place">
+        <svg width="26" height="34" viewBox="0 0 32 38" aria-hidden="true">
+          <path d="M16 2 C8.8 2 3.2 7.8 3.2 15 C3.2 24.2 16 35.5 16 35.5 C16 35.5 28.8 24.2 28.8 15 C28.8 7.8 23.2 2 16 2 Z" fill="#141414"/>
+          <circle cx="16" cy="14.6" r="4.6" fill="#FFFFFF"/>
+        </svg>
+        {{LOCATION}}
+      </div>
+      <div class="lb-weather">
+        <div class="wx-slot" id="wx-slot"></div>
+        <div class="wx-main">
+          <div class="wx-temp">{{TEMP}}°C</div>
+          <div class="wx-cond">{{WX_LABEL}}</div>
+        </div>
+        <div class="wx-hl">
+          <div>H: {{WX_HIGH}}°C</div>
+          <div>L: {{WX_LOW}}°C</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PRAYER TIMES ============ -->
+  <section class="card prayer-card">
+    <div class="pc-head">
+      <svg width="46" height="40" viewBox="0 0 48 42" fill="none" aria-hidden="true">
+        <path d="M24 8.5 C18.5 13.5 15.5 17 15.5 21.5 H32.5 C32.5 17 29.5 13.5 24 8.5 Z" stroke="#141414" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M9.5 39.5 V22 H15.5 M38.5 39.5 V22 H32.5" stroke="#141414" stroke-width="2.4"/>
+        <path d="M9.5 39.5 H38.5" stroke="#141414" stroke-width="2.4"/>
+        <path d="M20 39.5 V31 C20 27.6 28 27.6 28 31 V39.5" stroke="#141414" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M24 8.5 V4.5" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="24" cy="3" r="1.7" fill="#141414"/>
+        <circle cx="9.5" cy="19" r="2.1" fill="#141414"/>
+        <circle cx="38.5" cy="19" r="2.1" fill="#141414"/>
+        <path d="M9.5 19 V6.5 M38.5 19 V6.5" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="9.5" cy="5" r="1.6" fill="#141414"/>
+        <circle cx="38.5" cy="5" r="1.6" fill="#141414"/>
+      </svg>
+      <h2>Prayer Times <span>({{PRAYER_LOCATION}})</span></h2>
+    </div>
+    <div class="pc-grid">
+      <div class="pcell {{C_FAJR}}">
+        <span class="pill">Fajr</span>
+        <div class="p-time">{{P_FAJR_T}}</div>
+        <div class="p-ap">{{P_FAJR_AP}}</div>
+      </div>
+      <div class="pcell {{C_DHUHR}}">
+        <span class="pill">Dhuhr</span>
+        <div class="p-time">{{P_DHUHR_T}}</div>
+        <div class="p-ap">{{P_DHUHR_AP}}</div>
+      </div>
+      <div class="pcell {{C_ASR}}">
+        <span class="pill">Asr</span>
+        <div class="p-time">{{P_ASR_T}}</div>
+        <div class="p-ap">{{P_ASR_AP}}</div>
+      </div>
+      <div class="pcell {{C_MAGHRIB}}">
+        <span class="pill">Maghrib</span>
+        <div class="p-time">{{P_MAGHRIB_T}}</div>
+        <div class="p-ap">{{P_MAGHRIB_AP}}</div>
+      </div>
+      <div class="pcell {{C_ISHA}}">
+        <span class="pill">Isha</span>
+        <div class="p-time">{{P_ISHA_T}}</div>
+        <div class="p-ap">{{P_ISHA_AP}}</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SUNRISE / SUNSET ============ -->
+  <section class="card sun-card">
+    <div class="sun-row">
+      <svg viewBox="0 0 56 40" fill="none" aria-hidden="true">
+        <path d="M16 31 A12 12 0 0 1 40 31" stroke="#141414" stroke-width="2.4"/>
+        <path d="M28 9 V15" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M13.5 17 L18 21.5" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M42.5 17 L38 21.5" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M4 31 H52" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M11 36.5 H45" stroke="#141414" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 6" opacity=".75"/>
+      </svg>
+      <div>
+        <div class="s-label">Sunrise</div>
+        <div class="s-time">{{SUNRISE}}</div>
+      </div>
+    </div>
+    <div class="sun-divider"></div>
+    <div class="sun-row">
+      <svg viewBox="0 0 56 40" fill="none" aria-hidden="true">
+        <path d="M16 26 A12 12 0 0 1 40 26" stroke="#141414" stroke-width="2.4" transform="translate(0,4)"/>
+        <path d="M28 14 V20" stroke="#141414" stroke-width="2.4" stroke-linecap="round" transform="translate(0,-2)"/>
+        <path d="M13.5 14 L18 18.5" stroke="#141414" stroke-width="2.4" stroke-linecap="round" transform="translate(0,-2)"/>
+        <path d="M42.5 14 L38 18.5" stroke="#141414" stroke-width="2.4" stroke-linecap="round" transform="translate(0,-2)"/>
+        <path d="M4 31 H52" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M11 36.5 H45" stroke="#141414" stroke-width="2" stroke-linecap="round" stroke-dasharray="5 6" opacity=".75"/>
+      </svg>
+      <div>
+        <div class="s-label">Sunset</div>
+        <div class="s-time">{{SUNSET}}</div>
+      </div>
+    </div>
+    <svg class="sun-wave" viewBox="0 0 392 54" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 30 C60 18 120 40 196 30 C272 20 330 40 392 26 L392 54 L0 54 Z" fill="#E8E6DF"/>
+      <path d="M0 40 C80 28 160 48 240 38 C310 30 350 44 392 36" stroke="#D4D1C8" stroke-width="1.4" fill="none"/>
+    </svg>
+  </section>
+
+  <!-- ============ PROHIBITED PRAYER TIMES ============ -->
+  <section class="card prohibited-card">
+    <div class="pro2-head">
+      <svg width="30" height="40" viewBox="0 0 28 40" fill="none" aria-hidden="true">
+        <path d="M4 3.5 H24" stroke="#141414" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M4 36.5 H24" stroke="#141414" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M6.5 3.5 C6.5 13.5 12 15.5 12 20 C12 24.5 6.5 26.5 6.5 36.5" stroke="#141414" stroke-width="2.4"/>
+        <path d="M21.5 3.5 C21.5 13.5 16 15.5 16 20 C16 24.5 21.5 26.5 21.5 36.5" stroke="#141414" stroke-width="2.4"/>
+        <path d="M9 33.5 L14 25.5 L19 33.5 Z" fill="#141414"/>
+        <path d="M10.5 6.5 L14 11.5 L17.5 6.5 Z" fill="#141414"/>
+      </svg>
+      <h2>Prohibited Prayer Times</h2>
+    </div>
+    <div class="prot-rows">
+      <div class="prot-row"><span>After Fajr</span><span class="pv">until {{AFTER_FAJR}}</span></div>
+      <div class="prot-row zawal"><span>Zawāl (Midday)</span><span class="pv">{{ZAVAL}}</span></div>
+      <div class="prot-row"><span>After Asr</span><span class="pv">until {{AFTER_ASR}}</span></div>
+    </div>
+  </section>
+
+  <!-- ============ FASTING TIMES ============ -->
+  <section class="card fasting-card">
+    <div class="f-sec">
+      <svg width="36" height="40" viewBox="0 0 42 40" fill="none" aria-hidden="true">
+        <path d="M10 3.5 V12" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M14.5 3.5 V12" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M19 3.5 V12" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M10 12 A4.5 4.5 0 0 0 19 12" stroke="#141414" stroke-width="2.4"/>
+        <path d="M14.5 16.5 V36.5" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M32.5 3.5 C27.5 9.5 27.5 17.5 32.5 21.5 L32.5 36.5" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M32.5 3.5 V36.5" stroke="#141414" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+      <h2>Fasting Times</h2>
+    </div>
+    <div class="f-spacer"></div>
+    <div class="f-div"></div>
+    <div class="f-block">
+      <div class="f-label">Suhoor <span>(End)</span></div>
+      <div class="f-time">{{SUHOOR}}</div>
+    </div>
+    <div class="f-div"></div>
+    <div class="f-block">
+      <div class="f-label">Iftaar</div>
+      <div class="f-time">{{IFTAAR}}</div>
+    </div>
+    <div class="f-spacer"></div>
+    <svg class="fasting-wave" viewBox="0 0 984 46" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 24 C120 12 260 34 420 26 C580 18 700 36 984 20 L984 46 L0 46 Z" fill="#E8E6DF"/>
+      <path d="M0 34 C180 24 340 42 520 34 C700 26 840 40 984 30" stroke="#D4D1C8" stroke-width="1.4" fill="none"/>
+    </svg>
+  </section>
+
+  <!-- ============ CREDIT ============ -->
+  <div class="credit">wired 2.1</div>
+
+  <!-- ============ MOUNTAINS ============ -->
+  <div class="mountains">
+    <svg viewBox="0 0 1072 265" aria-hidden="true">
+      <defs>
+        <pattern id="hLight" patternUnits="userSpaceOnUse" width="5" height="5">
+          <path d="M-1 4 L4 -1 M1 6 L6 1" stroke="#181611" stroke-width="0.75" opacity="0.5"/>
+        </pattern>
+        <pattern id="hMed" patternUnits="userSpaceOnUse" width="3.8" height="3.8">
+          <path d="M-1 3 L3 -1 M0.8 4.8 L4.8 0.8" stroke="#181611" stroke-width="0.7" opacity="0.62"/>
+        </pattern>
+        <pattern id="hDense" patternUnits="userSpaceOnUse" width="2.8" height="2.8">
+          <path d="M-1 2.4 L2.4 -1 M0.4 3.2 L3.2 0.4" stroke="#181611" stroke-width="0.62" opacity="0.7"/>
+        </pattern>
+        <pattern id="hCross" patternUnits="userSpaceOnUse" width="4.4" height="4.4">
+          <path d="M-1 3 L3 -1 M0.8 4.8 L4.8 0.8 M2.2 -0.6 L5.4 2.6" stroke="#181611" stroke-width="0.55" opacity="0.6"/>
+        </pattern>
+
+        <!-- far ridge -->
+        <path id="ridgeA" d="M-6 138 L70 76 L110 96 L160 60 L214 98 L262 72 L330 108 L400 62 L452 92 L520 66 L584 104 L648 44 L700 84 L756 62 L818 102 L878 72 L938 108 L1000 78 L1044 98 L1078 88 L1078 265 L-6 265 Z"/>
+        <clipPath id="clipA"><use href="#ridgeA"/></clipPath>
+        <!-- mid ridge -->
+        <path id="ridgeB" d="M-6 196 L96 112 L152 150 L232 92 L296 148 L360 104 L432 158 L508 100 L576 150 L648 108 L720 162 L796 112 L864 158 L936 122 L1000 160 L1046 136 L1078 152 L1078 265 L-6 265 Z"/>
+        <clipPath id="clipB"><use href="#ridgeB"/></clipPath>
+        <!-- front ridge -->
+        <path id="ridgeC" d="M-6 232 L120 172 L208 220 L320 162 L414 216 L520 168 L616 220 L716 170 L812 222 L912 176 L1004 226 L1050 200 L1078 214 L1078 265 L-6 265 Z"/>
+        <clipPath id="clipC"><use href="#ridgeC"/></clipPath>
+
+        <!-- pine -->
+        <g id="pine">
+          <path d="M12 0 L20.5 12.5 L17 11.6 L25.5 24.5 L19.5 23.2 L29.5 37.5 L15 33.8 L15 40 L9 40 L9 33.8 L-5.5 37.5 L4.5 23.2 L-1.5 24.5 L7 11.6 L3.5 12.5 Z" fill="#121110"/>
+        </g>
+      </defs>
+
+      <!-- ridges shifted down 44px so peaks clear the fasting card -->
+      <g transform="translate(0 44)">
+      <!-- far ridge : full fine hatch + white snowcaps -->
+      <use href="#ridgeA" fill="#FFFFFF" stroke="#181611" stroke-width="1.5"/>
+      <g clip-path="url(#clipA)">
+        <rect x="-6" y="36" width="1084" height="235" fill="url(#hLight)"/>
+        <path d="M70 76 L92 100 L84 96 L78 103 L70 97 L62 104 L54 99 L46 102 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.1"/>
+        <path d="M160 60 L192 92 L182 88 L174 95 L164 89 L154 96 L144 91 L134 95 L126 90 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.2"/>
+        <path d="M400 62 L432 94 L422 90 L414 97 L404 91 L394 98 L384 93 L374 96 L366 90 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.2"/>
+        <path d="M520 66 L546 94 L537 90 L530 97 L521 91 L512 98 L503 93 L496 96 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.1"/>
+        <path d="M648 44 L684 80 L673 76 L665 83 L655 77 L645 84 L635 79 L625 82 L614 78 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.2"/>
+        <path d="M756 62 L786 92 L777 88 L769 95 L759 89 L749 96 L739 91 L730 94 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.2"/>
+        <path d="M878 72 L908 102 L899 98 L891 105 L881 99 L871 106 L861 101 L852 104 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.2"/>
+        <path d="M1000 78 L1022 100 L1014 97 L1007 103 L999 98 L991 104 L984 100 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.1"/>
+        <!-- glacier streaks -->
+        <path d="M214 98 L238 126 L228 122 L219 128 L210 123 L200 129 Z" fill="#FFFFFF" stroke="#181611" stroke-width=".9"/>
+        <path d="M452 92 L476 118 L466 114 L457 120 L448 115 L439 121 Z" fill="#FFFFFF" stroke="#181611" stroke-width=".9"/>
+        <path d="M700 84 L726 112 L716 108 L707 114 L698 109 L689 115 Z" fill="#FFFFFF" stroke="#181611" stroke-width=".9"/>
+        <path d="M110 96 L146 112 M214 98 L248 114 M330 108 L364 124 M452 92 L486 108 M584 104 L618 120 M700 84 L734 100 M818 102 L852 118 M938 108 L972 124" stroke="#181611" stroke-width=".9" opacity=".5" fill="none"/>
+      </g>
+
+      <!-- mid ridge : medium hatch + snowcaps -->
+      <use href="#ridgeB" fill="#FFFFFF" stroke="#181611" stroke-width="1.7"/>
+      <g clip-path="url(#clipB)">
+        <rect x="-6" y="90" width="1084" height="181" fill="url(#hMed)"/>
+        <path d="M96 112 L118 134 L110 131 L103 137 L96 132 L89 138 L82 134 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.2"/>
+        <path d="M232 92 L260 120 L251 117 L244 123 L235 118 L226 125 L217 120 L209 123 L201 118 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.3"/>
+        <path d="M360 104 L384 128 L376 125 L369 131 L361 126 L353 132 L345 128 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.2"/>
+        <path d="M508 100 L536 128 L527 125 L519 131 L510 126 L501 133 L492 128 L484 131 L476 126 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.3"/>
+        <path d="M648 108 L672 132 L664 129 L657 135 L649 130 L641 136 L633 132 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.2"/>
+        <path d="M796 112 L824 140 L815 137 L807 143 L798 138 L789 145 L780 140 L772 143 L764 138 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.3"/>
+        <path d="M936 122 L960 146 L952 143 L945 149 L937 144 L929 150 L921 146 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.2"/>
+        <path d="M152 150 L196 162 M296 148 L340 160 M432 158 L476 170 M576 150 L620 162 M720 162 L764 174 M864 158 L908 170 M1000 160 L1044 172" stroke="#181611" stroke-width=".9" opacity=".5" fill="none"/>
+      </g>
+
+      <!-- front ridge : dense hatch + snowcaps -->
+      <use href="#ridgeC" fill="#FFFFFF" stroke="#181611" stroke-width="1.9"/>
+      <g clip-path="url(#clipC)">
+        <rect x="-6" y="160" width="1084" height="111" fill="url(#hDense)"/>
+        <path d="M120 172 L146 198 L137 195 L130 201 L121 196 L112 203 L103 198 L96 201 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.3"/>
+        <path d="M320 162 L348 190 L339 187 L331 193 L322 188 L313 195 L304 190 L296 193 L288 188 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.3"/>
+        <path d="M520 168 L548 196 L539 193 L531 199 L522 194 L513 201 L504 196 L496 199 L488 194 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.3"/>
+        <path d="M716 170 L744 198 L735 195 L727 201 L718 196 L709 203 L700 198 L692 201 L684 196 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.3"/>
+        <path d="M912 176 L938 202 L929 199 L921 205 L912 200 L903 207 L894 202 L886 205 Z" fill="#FFFFFF" stroke="#181611" stroke-width="1.3"/>
+        <path d="M208 220 L252 232 M414 216 L458 228 M616 220 L660 232 M812 222 L856 234 M1004 226 L1046 236" stroke="#181611" stroke-width=".9" opacity=".5" fill="none"/>
+      </g>
+      </g>
+
+      <!-- pine treeline -->
+      <g>
+        <use href="#pine" transform="translate(-4 180) scale(1.9)"/>
+        <use href="#pine" transform="translate(26 201) scale(1.4)"/>
+        <use href="#pine" transform="translate(52 186) scale(1.75)"/>
+        <use href="#pine" transform="translate(82 212) scale(1.15)"/>
+        <use href="#pine" transform="translate(108 205) scale(1.3)"/>
+        <use href="#pine" transform="translate(136 216) scale(1.05)"/>
+        <use href="#pine" transform="translate(162 210) scale(1.2)"/>
+        <use href="#pine" transform="translate(190 218) scale(1)"/>
+        <use href="#pine" transform="translate(216 213) scale(1.12)"/>
+        <use href="#pine" transform="translate(244 220) scale(.95)"/>
+        <use href="#pine" transform="translate(270 216) scale(1.05)"/>
+        <use href="#pine" transform="translate(296 222) scale(.9)"/>
+        <use href="#pine" transform="translate(322 218) scale(1)"/>
+        <use href="#pine" transform="translate(350 224) scale(.85)"/>
+        <use href="#pine" transform="translate(376 220) scale(.95)"/>
+        <use href="#pine" transform="translate(404 226) scale(.8)"/>
+        <use href="#pine" transform="translate(430 221) scale(.92)"/>
+        <use href="#pine" transform="translate(458 227) scale(.78)"/>
+        <use href="#pine" transform="translate(484 222) scale(.9)"/>
+        <use href="#pine" transform="translate(512 229) scale(.75)"/>
+        <use href="#pine" transform="translate(538 223) scale(.88)"/>
+        <use href="#pine" transform="translate(566 230) scale(.72)"/>
+        <use href="#pine" transform="translate(592 224) scale(.85)"/>
+        <use href="#pine" transform="translate(618 227) scale(.78)"/>
+        <use href="#pine" transform="translate(646 222) scale(.9)"/>
+        <use href="#pine" transform="translate(674 226) scale(.8)"/>
+        <use href="#pine" transform="translate(700 221) scale(.92)"/>
+        <use href="#pine" transform="translate(728 226) scale(.82)"/>
+        <use href="#pine" transform="translate(754 220) scale(.95)"/>
+        <use href="#pine" transform="translate(782 224) scale(.85)"/>
+        <use href="#pine" transform="translate(810 218) scale(1)"/>
+        <use href="#pine" transform="translate(838 222) scale(.9)"/>
+        <use href="#pine" transform="translate(866 216) scale(1.05)"/>
+        <use href="#pine" transform="translate(894 220) scale(.95)"/>
+        <use href="#pine" transform="translate(920 212) scale(1.15)"/>
+        <use href="#pine" transform="translate(948 216) scale(1.05)"/>
+        <use href="#pine" transform="translate(974 205) scale(1.3)"/>
+        <use href="#pine" transform="translate(1002 210) scale(1.2)"/>
+        <use href="#pine" transform="translate(1030 197) scale(1.5)"/>
+        <use href="#pine" transform="translate(1058 184) scale(1.8)"/>
+      </g>
+      <!-- ground line -->
+      <rect x="-6" y="258" width="1084" height="7" fill="#121110"/>
+    </svg>
+  </div>
+</div>
+
+<!-- ============ SHARED CLOUD SYMBOL ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="cloudsym">
+      <path id="cloudpath" d="M30 78
+        C12 78 8 62 20 55
+        C13 45 23 31 37 34
+        C40 20 56 12 69 18
+        C78 6 100 4 110 14
+        C122 6 141 10 145 22
+        C160 15 177 23 176 37
+        C191 37 199 50 191 59
+        C203 66 197 78 183 78 Z"
+        fill="#FFFFFF" stroke="#181611" stroke-width="2"/>
+      <clipPath id="cloudclip">
+        <path d="M30 78 C12 78 8 62 20 55 C13 45 23 31 37 34 C40 20 56 12 69 18 C78 6 100 4 110 14 C122 6 141 10 145 22 C160 15 177 23 176 37 C191 37 199 50 191 59 C203 66 197 78 183 78 Z"/>
+      </clipPath>
+      <g clip-path="url(#cloudclip)">
+        <rect x="0" y="55" width="240" height="45" fill="url(#hMed)"/>
+        <path d="M24 58 C60 50 120 62 200 52" stroke="#181611" stroke-width="1" opacity=".5" fill="none"/>
+        <path d="M40 44 C70 38 96 46 118 40" stroke="#181611" stroke-width=".9" opacity=".45" fill="none"/>
+      </g>
+    </g>
+  </defs>
+</svg>
+
+<!-- ============ WEATHER ICONS ============ -->
+<template id="wx-sun">
+  <svg viewBox="0 0 64 64" fill="none">
+    <circle cx="32" cy="32" r="13" stroke="#141414" stroke-width="2.8"/>
+    <g stroke="#141414" stroke-width="2.8" stroke-linecap="round">
+      <path d="M32 6 V14"/><path d="M32 50 V58"/>
+      <path d="M6 32 H14"/><path d="M50 32 H58"/>
+      <path d="M13.6 13.6 L19.3 19.3"/><path d="M44.7 44.7 L50.4 50.4"/>
+      <path d="M13.6 50.4 L19.3 44.7"/><path d="M44.7 19.3 L50.4 13.6"/>
+    </g>
+  </svg>
+</template>
+<template id="wx-suncloud">
+  <svg viewBox="0 0 72 56" fill="none">
+    <circle cx="23" cy="20" r="9.5" stroke="#141414" stroke-width="2.5"/>
+    <g stroke="#141414" stroke-width="2.5" stroke-linecap="round">
+      <path d="M23 4 V8.5"/><path d="M12.4 8.9 L15.6 12.1"/><path d="M7.5 20 H12"/>
+    </g>
+    <path d="M36 50 C25 50 22.5 40.5 30 36.5 C27.5 28.5 35 22 43 25 C47 16.5 62 19 63.5 28.5 C71.5 30.5 73 41 64.5 44.5 C68 48.5 62 52 56 50 Z"
+      fill="#FFFFFF" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M33 44 C48 38 55 42 62 38" stroke="#141414" stroke-width="1.1" opacity=".5" fill="none"/>
+  </svg>
+</template>
+<template id="wx-cloud">
+  <svg viewBox="0 0 72 52" fill="none">
+    <path d="M26 46 C12 46 9 34 18 29.5 C14 21 22 13 31 16 C35 6.5 52 8.5 55 19 C64.5 21 66.5 33 57 37.5 C61.5 42 54 47 46 46 Z"
+      fill="#FFFFFF" stroke="#141414" stroke-width="2.6" stroke-linejoin="round"/>
+    <g clip-path="url(#wxcloudclip)">
+      <rect x="8" y="32" width="60" height="16" fill="url(#hMed)"/>
+    </g>
+    <clipPath id="wxcloudclip"><path d="M26 46 C12 46 9 34 18 29.5 C14 21 22 13 31 16 C35 6.5 52 8.5 55 19 C64.5 21 66.5 33 57 37.5 C61.5 42 54 47 46 46 Z"/></clipPath>
+    <path d="M22 38 C34 33 46 38 56 33" stroke="#141414" stroke-width="1.1" opacity=".5" fill="none"/>
+  </svg>
+</template>
+<template id="wx-fog">
+  <svg viewBox="0 0 72 58" fill="none">
+    <path d="M26 34 C12 34 9 22 18 17.5 C14 9 22 1 31 4 C35 -5.5 52 -3.5 55 7 C64.5 9 66.5 21 57 25.5 C61.5 30 54 35 46 34 Z"
+      fill="#FFFFFF" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/>
+    <g stroke="#141414" stroke-width="2.4" stroke-linecap="round">
+      <path d="M10 43 H62"/><path d="M16 50 H56"/><path d="M22 57 H50"/>
+    </g>
+  </svg>
+</template>
+<template id="wx-drizzle">
+  <svg viewBox="0 0 72 62" fill="none">
+    <path d="M26 38 C12 38 9 26 18 21.5 C14 13 22 5 31 8 C35 -1.5 52 .5 55 11 C64.5 13 66.5 25 57 29.5 C61.5 34 54 39 46 38 Z"
+      fill="#FFFFFF" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/>
+    <g stroke="#141414" stroke-width="2.4" stroke-linecap="round">
+      <path d="M22 46 L18 52"/><path d="M40 46 L36 52"/><path d="M31 55 L28.5 59"/>
+      <path d="M50 46 L46 52"/>
+    </g>
+  </svg>
+</template>
+<template id="wx-rain">
+  <svg viewBox="0 0 72 64" fill="none">
+    <path d="M26 38 C12 38 9 26 18 21.5 C14 13 22 5 31 8 C35 -1.5 52 .5 55 11 C64.5 13 66.5 25 57 29.5 C61.5 34 54 39 46 38 Z"
+      fill="#FFFFFF" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/>
+    <g stroke="#141414" stroke-width="2.6" stroke-linecap="round">
+      <path d="M21 45 L16 58"/><path d="M35 45 L30 58"/><path d="M49 45 L44 58"/>
+    </g>
+  </svg>
+</template>
+<template id="wx-snow">
+  <svg viewBox="0 0 72 62" fill="none">
+    <path d="M26 38 C12 38 9 26 18 21.5 C14 13 22 5 31 8 C35 -1.5 52 .5 55 11 C64.5 13 66.5 25 57 29.5 C61.5 34 54 39 46 38 Z"
+      fill="#FFFFFF" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/>
+    <g stroke="#141414" stroke-width="2" stroke-linecap="round">
+      <path d="M20 46 V58 M14.8 49 L25.2 55 M25.2 49 L14.8 55"/>
+      <path d="M42 46 V58 M36.8 49 L47.2 55 M47.2 49 L36.8 55"/>
+      <path d="M60 48 V57 M55.5 50.5 L64.5 54.5 M64.5 50.5 L55.5 54.5"/>
+    </g>
+  </svg>
+</template>
+<template id="wx-storm">
+  <svg viewBox="0 0 72 66" fill="none">
+    <path d="M26 38 C12 38 9 26 18 21.5 C14 13 22 5 31 8 C35 -1.5 52 .5 55 11 C64.5 13 66.5 25 57 29.5 C61.5 34 54 39 46 38 Z"
+      fill="#FFFFFF" stroke="#141414" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M38 40 L28 54 L35 54 L30 64 L44 49 L36.5 49 L42 40 Z" fill="#141414" stroke="#141414" stroke-width="1.6" stroke-linejoin="round"/>
+  </svg>
+</template>
+
+<script>window.__WX_ICON__ = "{{WX_ICON_ID}}";</script>
+<script>
+  (function () {
+    var id = window.__WX_ICON__ || 'suncloud';
+    var t = document.getElementById('wx-' + id);
+    if (t) document.getElementById('wx-slot').appendChild(t.content.cloneNode(true));
+  })();
+</script>
+</body>
+</html>
