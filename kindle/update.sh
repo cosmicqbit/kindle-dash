@@ -33,6 +33,26 @@ LOG="/mnt/us/dashboard/last-update.log"
 
 log() { echo "$(date '+%F %T') [$MODE] $*" >> "$LOG"; }
 
+# --- self-healing rootfs install: keep /etc/upstart/dashboard.conf (crond +
+# --- wake-watcher supervisor) identical to the staged copy. This restores
+# --- itself automatically after OTA firmware updates wipe the rootfs copy.
+if ! cmp -s /etc/upstart/dashboard.conf /mnt/us/dashboard/dashboard.conf; then
+  mount -o remount,rw / 2>/dev/null
+  cp /mnt/us/dashboard/dashboard.conf /etc/upstart/dashboard.conf 2>/dev/null
+  mount -o remount,ro / 2>/dev/null
+  log "upstart job installed/updated"
+  # restart out-of-band: this script runs under that very job
+  (sleep 5; initctl restart dashboard 2>/dev/null || initctl start dashboard 2>/dev/null) >/dev/null 2>&1 &
+fi
+
+# --- one-time migration: clear the sticky preventScreenSaver flag the v1-v3
+# --- always-on scripts set, so normal idle sleep works again
+if [ ! -f /mnt/us/dashboard/.sleep_enabled ]; then
+  lipc-set-prop com.lab126.powerd preventScreenSaver 0 2>/dev/null
+  touch /mnt/us/dashboard/.sleep_enabled 2>/dev/null
+  log "preventScreenSaver cleared (normal idle sleep enabled)"
+fi
+
 # --- keep SSH reachable after reboots: dropbear is not a boot service and
 # --- iptables is cleared at boot. Process-local, so always run it.
 if [ -x /mnt/us/koreader/dropbear ] && ! pgrep -f "dropbear.*2222" >/dev/null 2>&1; then
