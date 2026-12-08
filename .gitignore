@@ -1,6 +1,7 @@
 node_modules/
 .DS_Store
 
-# intermediate render artifacts (only the PNG is tracked)
+# intermediate render artifacts (the PNG and the day-marker are tracked)
 output/*
 !output/dashboard.png
+!output/meta.txt
