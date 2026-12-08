@@ -139,18 +139,31 @@ elif [ "$need_net" = "1" ]; then
   fi
 fi
 
-# --- Step 4: repaint guard — never paint the dashboard over what the user
-# --- is doing. An empty answer (no answer / at home) is allowed.
+# --- Step 4: framework settle. The scriptlet "book" opens in the reader
+# --- applet when the icon is tapped (or is restored at boot); even after
+# --- going home, the reader's window survives and its placeholder cover can
+# --- redraw over the dashboard on wake or late refreshes. So: let any
+# --- pending render finish, raise home, then STOP the reader applet — the
+# --- book closes and nothing can redraw it. (Stopping the reader is safe:
+# --- the framework relaunches it when you next open a real book.)
+settle_framework() {
+  sleep 2
+  lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home 2>/dev/null
+  sleep 2
+  lipc-set-prop com.lab126.appmgrd stop com.lab126.booklet.reader 2>/dev/null
+  lipc-set-prop com.lab126.appmgrd stop com.lab126.booklet.Reader 2>/dev/null
+  sleep 2
+}
+
 ACTIVE="$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)"
 
-# After a reboot the framework re-opens the last-read item, which is this
-# scriptlet — its placeholder cover would sit over the dashboard. Send the
-# framework home first (same call the icon uses), then paint over home.
-if [ "$MODE" = "boot" ]; then
+if [ "$MODE" = "launch" ]; then
+  settle_framework
+  ACTIVE="$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)"
+elif [ "$MODE" = "boot" ]; then
   case "$ACTIVE" in
     *Reader*|*reader*|*bookread*)
-      lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home 2>/dev/null
-      sleep 4
+      settle_framework
       ACTIVE="$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)"
       ;;
   esac

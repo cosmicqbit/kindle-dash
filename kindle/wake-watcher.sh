@@ -14,9 +14,12 @@ sleep 75
 /bin/sh /mnt/us/dashboard/update.sh boot
 
 while :; do
-  sleep 15
+  sleep 5
   NOW=$(date +%s)
   if [ $((NOW - LAST)) -ge 120 ]; then
+    # let the framework finish its own post-wake redraw first, so our
+    # dashboard lands on top instead of racing it
+    sleep 4
     /bin/sh /mnt/us/dashboard/update.sh wake
   fi
   LAST=$NOW

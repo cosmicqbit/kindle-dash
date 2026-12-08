@@ -11,16 +11,12 @@
 
 /var/local/kmc/bin/fbink -q -pm -y -3 "Fetching fresh dashboard..."
 
-# Everything happens detached (closing this scriptlet book can kill us).
-# ORDER MATTERS - it is a z-order race with the framework:
-#   1. wait 3s: the framework finishes rendering the scriptlet cover page
-#      (the placeholder thumbnail). If we go home earlier, that render lands
-#      LAST and the thumbnail sits on top of everything.
-#   2. go home (same lipc call KOReader uses on exit) - the cover is gone.
-#   3. wait 3s: the home screen settles.
-#   4. fetch the latest render and paint it over home.
+# All the sequencing lives in update.sh (settle_framework): let the framework
+# finish rendering the scriptlet cover page, go home, stop the reader applet
+# so the placeholder cover can never redraw itself, then fetch + paint.
+# Detached, because closing the scriptlet book can kill this script.
 if command -v setsid >/dev/null 2>&1; then
-  setsid /bin/sh -c 'sleep 3; lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home; sleep 3; /bin/sh /mnt/us/dashboard/update.sh launch' >/dev/null 2>&1 </dev/null &
+  setsid /bin/sh -c '/bin/sh /mnt/us/dashboard/update.sh launch' >/dev/null 2>&1 </dev/null &
 else
-  nohup /bin/sh -c 'sleep 3; lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home; sleep 3; /bin/sh /mnt/us/dashboard/update.sh launch' >/dev/null 2>&1 </dev/null &
+  nohup /bin/sh -c '/bin/sh /mnt/us/dashboard/update.sh launch' >/dev/null 2>&1 </dev/null &
 fi
