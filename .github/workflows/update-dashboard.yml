@@ -2,8 +2,10 @@ name: Update Dashboard
 
 on:
   schedule:
-    # Every 30 minutes (UTC). IST midnight = 18:30 UTC, covered by the schedule.
-    - cron: '0,30 * * * *'
+    # Every 10 minutes (UTC). GitHub's scheduler is "best effort" and drops
+    # queued runs under load — only ~2 of ~46 triggered here over one night.
+    # Firing 6x/hour instead of 2x/hour shrinks the gaps when that happens.
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 permissions:
