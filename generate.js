@@ -14,6 +14,9 @@
  *   SCHOOL           1 = Hanafi, 0 = Shafi    (default 1)
  *   LAT / LON        fallback coordinates     (default Pulwama 33.87405 / 74.89955)
  *   TZ_NAME          IANA timezone            (default Asia/Kolkata)
+ *   HIJRI_OFFSET     Hijri display offset in days (default -1: the AlAdhan
+ *                    Hijri calendar runs a day ahead of local moon sighting
+ *                    in Pulwama, so 28 Jumādā is displayed as the 27th)
  *   OUT              output path              (default output/dashboard.png)
  *   THRESHOLD        optional 0-255 bilevel threshold for crisp 1-bit output
  *   CONTRAST         optional linear contrast gain, e.g. 1.15 (default off)
@@ -42,6 +45,7 @@ const CFG = {
   lat: env.LAT || '33.87405',
   lon: env.LON || '74.89955',
   timezone: env.TZ_NAME || 'Asia/Kolkata',
+  hijriOffset: env.HIJRI_OFFSET !== undefined ? Number(env.HIJRI_OFFSET) : -1,
   out: env.OUT || 'output/dashboard.png',
   threshold: env.THRESHOLD ? Number(env.THRESHOLD) : null,
   contrast: env.CONTRAST ? Number(env.CONTRAST) : null,
@@ -130,6 +134,58 @@ function nowMinutesAt(tz) {
   return h * 60 + m;
 }
 
+/** seconds between UTC and the given timezone right now (e.g. +19800 for IST) */
+function tzOffsetSeconds(tz, date = new Date()) {
+  const dtf = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    hour12: false,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+  const p = {};
+  for (const { type, value } of dtf.formatToParts(date)) p[type] = value;
+  const asUTC = Date.UTC(+p.year, p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
+  return Math.round((asUTC - date.getTime()) / 1000);
+}
+
+/** Gregorian date `days` back (in CFG.timezone) as "DD-MM-YYYY" (AlAdhan format) */
+function gregDaysAgo(days) {
+  const d = new Date(Date.now() - days * 86400000);
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: CFG.timezone,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).formatToParts(d).filter((p) => p.type !== 'literal');
+  const v = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return `${v.day}-${v.month}-${v.year}`;
+}
+
+/**
+ * Hijri date for a Gregorian "DD-MM-YYYY", fetched from AlAdhan. Asking for
+ * the previous day is how the display offset is applied — that way month
+ * lengths, month boundaries and the year boundary are all handled by the
+ * API instead of guessed arithmetic.
+ */
+async function fetchHijriFor(greg) {
+  try {
+    const j = await fetchJson(`https://api.aladhan.com/v1/gToH?date=${greg}`);
+    const h = j?.data?.hijri;
+    if (h?.day && h?.month?.number && h?.year) return h;
+    throw new Error('gToH response missing hijri fields');
+  } catch (err) {
+    console.warn(`[aladhan] gToH failed (${err.message}); falling back to that day's timings`);
+    const qs = `latitude=${CFG.lat}&longitude=${CFG.lon}&method=${CFG.method}&school=${CFG.school}`;
+    const j = await fetchJson(`https://api.aladhan.com/v1/timings/${greg}?${qs}`);
+    if (!j?.data?.date?.hijri) throw new Error('timings response missing hijri date');
+    return j.data.date.hijri;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Data fetching
 // ---------------------------------------------------------------------------
@@ -169,10 +225,10 @@ async function getWeather() {
 // Template injection
 // ---------------------------------------------------------------------------
 
-function buildTokens(aladhan, weather) {
+function buildTokens(aladhan, weather, hijri) {
   const t = aladhan.timings;
   const g = aladhan.date.gregorian;
-  const h = aladhan.date.hijri;
+  const h = hijri;
 
   // --- prayer times: RAW, never altered ---
   const prayers = {
@@ -303,7 +359,22 @@ async function main() {
   );
 
   const [aladhan, weather] = await Promise.all([getPrayerTimes(), getWeather()]);
-  const { tokens, debug } = buildTokens(aladhan, weather);
+
+  // Hijri display date = AlAdhan's date shifted by HIJRI_OFFSET days.
+  // Implemented by converting the shifted Gregorian date instead of doing
+  // day arithmetic on the Hijri calendar itself.
+  let hijri = aladhan.date.hijri;
+  if (CFG.hijriOffset !== 0) {
+    try {
+      hijri = await fetchHijriFor(gregDaysAgo(-CFG.hijriOffset));
+    } catch (err) {
+      console.warn(`[hijri] adjustment fetch failed (${err.message}); using crude decrement`);
+      const d = Number(hijri.day);
+      hijri = { ...hijri, day: String(d > 1 ? d - 1 : d) };
+    }
+  }
+
+  const { tokens, debug } = buildTokens(aladhan, weather, hijri);
 
   const tpl = readFileSync(path.resolve('template.html'), 'utf8');
   const html = injectTemplate(tpl, tokens);
@@ -323,8 +394,22 @@ async function main() {
   mkdirSync(path.dirname(outPath), { recursive: true });
   writeFileSync(outPath, png);
 
+  // Device contract: output/meta.txt tells the Kindle which day this render
+  // belongs to, so it can fetch exactly once per day instead of polling all
+  // day. Day number = floor((unix time + tz offset) / 86400) in CFG.timezone
+  // — pure integer math the Kindle can reproduce with busybox alone.
+  const tzOff = tzOffsetSeconds(CFG.timezone);
+  const renderDay = Math.floor((Date.now() / 1000 + tzOff) / 86400);
+  const renderIso = new Intl.DateTimeFormat('en-CA', {
+    timeZone: CFG.timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  writeFileSync(path.resolve('output/meta.txt'), `day=${renderDay}\ndate=${renderIso}\n`);
+
   const meta = await sharp(png).metadata();
-  console.log(`[done] ${outPath} (${meta.width}x${meta.height}, ${meta.channels} channel(s), ${(png.length / 1024).toFixed(0)} KB)`);
+  console.log(`[done] ${outPath} (${meta.width}x${meta.height}, ${meta.channels} channel(s), ${(png.length / 1024).toFixed(0)} KB) | day ${renderDay} (${renderIso})`);
 }
 
 main().catch((err) => {
