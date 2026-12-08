@@ -41,8 +41,25 @@ if ! cmp -s /etc/upstart/dashboard.conf /mnt/us/dashboard/dashboard.conf; then
   cp /mnt/us/dashboard/dashboard.conf /etc/upstart/dashboard.conf 2>/dev/null
   mount -o remount,ro / 2>/dev/null
   log "upstart job installed/updated"
-  # restart out-of-band: this script runs under that very job
-  (sleep 5; initctl restart dashboard 2>/dev/null || initctl start dashboard 2>/dev/null) >/dev/null 2>&1 &
+  # restart out-of-band: this script runs under that very job. NOTE: a plain
+  # `initctl restart` reuses upstart's cached job definition — only a full
+  # stop + start makes it re-read the changed conf file.
+  if command -v setsid >/dev/null 2>&1; then
+    setsid /bin/sh -c 'sleep 5; initctl stop dashboard 2>/dev/null; sleep 2; initctl start dashboard 2>/dev/null' >/dev/null 2>&1 </dev/null &
+  else
+    (sleep 5; initctl stop dashboard 2>/dev/null; sleep 2; initctl start dashboard 2>/dev/null) >/dev/null 2>&1 &
+  fi
+fi
+
+# --- ensure the wake-watcher is alive (upstart may keep running an old job
+# --- definition after a conf change; this makes the watcher self-healing)
+if ! pgrep -f "wake-watcher.sh" >/dev/null 2>&1; then
+  if command -v setsid >/dev/null 2>&1; then
+    setsid /bin/sh /mnt/us/dashboard/wake-watcher.sh >/dev/null 2>&1 </dev/null &
+  else
+    (setsid /bin/sh /mnt/us/dashboard/wake-watcher.sh >/dev/null 2>&1 </dev/null &)
+  fi
+  log "wake-watcher started"
 fi
 
 # --- one-time migration: clear the sticky preventScreenSaver flag the v1-v3
@@ -123,11 +140,25 @@ elif [ "$need_net" = "1" ]; then
 fi
 
 # --- Step 4: repaint guard — never paint the dashboard over what the user
-# --- is doing. An empty answer counts as idle / at home and is allowed.
-ACTIVE="$(lipc-get-prop com.lab126.appmgr activeApplication 2>/dev/null)"
+# --- is doing. An empty answer (no answer / at home) is allowed.
+ACTIVE="$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)"
+
+# After a reboot the framework re-opens the last-read item, which is this
+# scriptlet — its placeholder cover would sit over the dashboard. Send the
+# framework home first (same call the icon uses), then paint over home.
+if [ "$MODE" = "boot" ]; then
+  case "$ACTIVE" in
+    *Reader*|*reader*|*bookread*)
+      lipc-set-prop com.lab126.appmgrd start app://com.lab126.booklet.home 2>/dev/null
+      sleep 4
+      ACTIVE="$(lipc-get-prop com.lab126.appmgrd activeApp 2>/dev/null)"
+      ;;
+  esac
+fi
+
 paint_allowed() {
   case "$ACTIVE" in
-    *bookreader*|*kite*|*browser*|*store*|*mesquite*|*experiment*)
+    *Reader*|*reader*|*bookread*|*mesquite*|*browser*|*store*|*settings*|*bookwizard*|*discovery*|*oobe*|*tardis*|*ad_booklet*|*experiment*)
       [ "$MODE" = "launch" ] || return 1 ;;
   esac
   return 0
@@ -140,10 +171,13 @@ if [ -s "$TMP" ]; then
     eips -c
     eips -g "$TMP"
     log "ok $(wc -c < "$TMP") bytes"
-    [ "$fetch" = "1" ] && echo "$IST_DAY" > "$STATE"
+    if [ "$fetch" = "1" ]; then
+      echo "$IST_DAY" > "$STATE"
+    fi
   else
     log "skip repaint: active app '$ACTIVE'"
   fi
 else
   log "no image to paint (fetch failed or cache empty)"
 fi
+exit 0
