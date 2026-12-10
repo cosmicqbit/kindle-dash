@@ -52,8 +52,11 @@ render any time you want them current.
   dashboard is painted full-screen.
 - **Touching the screen exits** — the framework is never stopped, so the
   Kindle UI works normally. Tap the icon again to bring the dashboard back.
-- The Kindle **sleeps like a normal Kindle** (idle auto-suspend, stock
-  screensaver/wallpaper) and wakes with the dashboard **auto-refreshed**.
+- The Kindle **sleeps like a normal Kindle** (idle auto-suspend, stock sleep
+  flow) and wakes with the dashboard **auto-refreshed**.
+- **The sleep image is the dashboard** — at suspend the framework picks a
+  random sleep illustration, so `update.sh` overwrites all of them with the
+  latest render (see *Sleep image* below).
 
 ---
 
@@ -143,8 +146,8 @@ Keep the repo **public** so the Kindle can fetch without auth.
 
 **Target device: Kindle Basic-class, 600×800 (167 PPI) panel.** For another
 Kindle, check `cat /sys/class/graphics/fb0/modes` and set `WIDTH`/`HEIGHT`.
-The Kindle's clock runs **UTC**; cron slots (`5,20,35,50` UTC) act as the
-day-rollover poller.
+The Kindle's clock runs **IST (Asia/Kolkata)**; cron slots (`5,20,35,50` IST)
+act as the day-rollover poller.
 
 Everything on the device lives in `/mnt/us/dashboard/` (survives OTA updates
 and is writable over **USB mass storage** too) plus one upstart job on the
@@ -158,12 +161,28 @@ ssh kindle 'mkdir -p /mnt/us/dashboard'
 scp kindle/update.sh kindle/wake-watcher.sh kindle/dashboard.conf kindle:/mnt/us/dashboard/
 scp kindle/Dashboard.sh kindle:/mnt/us/documents/Dashboard.sh
 ssh kindle 'mount -o remount,rw /; cp /mnt/us/dashboard/dashboard.conf /etc/upstart/dashboard.conf; mount -o remount,ro /; initctl stop dashboard; sleep 2; initctl start dashboard'
-ssh kindle 'printf "5,20,35,50 * * * * /bin/sh /mnt/us/dashboard/update.sh\n" > /tmp/ct && crontab /tmp/ct'
 ```
 
 > **upstart quirk:** `initctl restart` reuses the *cached* job definition —
 > after changing `dashboard.conf` you must `initctl stop` + `initctl start`
 > (as above) for it to re-read the file.
+
+### Sleep image (screensaver)
+
+The firmware picks a **random illustration** (`bg_ss00..19.png`) from
+`/usr/share/blanket/screensaver/` every time the Kindle suspends — writable
+`/var/local` or `/mnt/us` screensaver folders are ignored on this firmware
+(verified live). `update.sh` therefore overwrites **all 20 illustration
+files** with the latest fetched render, so the Kindle sleeps showing the
+dashboard no matter which one is picked. Refreshes happen on every new
+fetch (boot, icon tap, day rollover); the staged copy
+`/mnt/us/dashboard/ss_dashboard.png` doubles as an OTA self-heal marker.
+
+Revert to stock illustrations:
+
+```bash
+ssh kindle 'mount -o remount,rw /; cp -p /mnt/us/dashboard/screensaver-backup/* /usr/share/blanket/screensaver/; mount -o remount,ro /'
+```
 
 ### Install (no SSH — USB mass storage)
 

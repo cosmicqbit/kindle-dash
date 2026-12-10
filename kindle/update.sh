@@ -30,6 +30,8 @@ TMP="/tmp/dashboard.png"
 META="/tmp/dashboard.meta"
 STATE="/mnt/us/dashboard/last-fetched-day"
 LOG="/mnt/us/dashboard/last-update.log"
+SS_DIR="/usr/share/blanket/screensaver"
+SS_STAGE="/mnt/us/dashboard/ss_dashboard.png"
 
 log() { echo "$(date '+%F %T') [$MODE] $*" >> "$LOG"; }
 
@@ -177,6 +179,24 @@ paint_allowed() {
   return 0
 }
 
+# --- sleep screensaver: at suspend the framework picks a random bg_ss*.png
+# --- from SS_DIR; all of them are overwritten with the latest render so the
+# --- Kindle sleeps showing the dashboard. Called only after a fresh fetch
+# --- (wake cache-repaints change nothing). The staged copy on /mnt/us makes
+# --- it self-healing: OTA updates restore the stock illustrations, and the
+# --- next daily fetch notices the mismatch and re-applies.
+refresh_sleep_image() {
+  cp "$TMP" "$SS_STAGE" 2>/dev/null || return 0
+  if ! cmp -s "$SS_DIR/bg_ss00.png" "$SS_STAGE"; then
+    mount -o remount,rw / 2>/dev/null
+    for f in "$SS_DIR"/bg_ss*.png; do
+      cp "$SS_STAGE" "$f" 2>/dev/null
+    done
+    mount -o remount,ro / 2>/dev/null
+    log "sleep image refreshed"
+  fi
+}
+
 # Only repaint on a non-empty image, so a network blip never flashes a
 # broken/blank screen.
 if [ -s "$TMP" ]; then
@@ -186,6 +206,7 @@ if [ -s "$TMP" ]; then
     log "ok $(wc -c < "$TMP") bytes"
     if [ "$fetch" = "1" ]; then
       echo "$IST_DAY" > "$STATE"
+      refresh_sleep_image
     fi
   else
     log "skip repaint: active app '$ACTIVE'"
