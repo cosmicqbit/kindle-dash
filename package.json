@@ -5,7 +5,8 @@
   "type": "module",
   "description": "8-bit grayscale E-Ink dashboard (Islamic prayer times + weather) for jailbroken Kindle, rendered via Playwright + Sharp.",
   "scripts": {
-    "generate": "node generate.js"
+    "generate": "node generate.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"

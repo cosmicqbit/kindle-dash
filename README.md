@@ -92,8 +92,8 @@ render any time you want them current.
 - All prayer times are the **raw API timestamps, never altered or padded** —
   Fajr, Dhuhr, Asr, Maghrib, Isha, Sunrise, Sunset.
 - `Suhoor (End)` = exact Fajr · `Iftaar` = exact Maghrib.
-- Prohibited windows: `After Fajr → until Sunrise`, `Zawāl = Dhuhr − 15 min →
-  Dhuhr`, `Before Maghrib = Maghrib − 20 min → Maghrib`.
+- Prohibited windows: `After Fajr = Sunrise → Sunrise + 20 min`, `Zawāl =
+  Dhuhr − 15 min → Dhuhr`, `Before Maghrib = Maghrib − 20 min → Maghrib`.
 - Hijri date: API value **− 1 day** (see above).
 
 ---
@@ -122,6 +122,7 @@ render any time you want them current.
 ```bash
 npm install
 npx playwright install chromium
+npm test                                  # pins the time rules (node:test, no browser needed)
 WIDTH=600 HEIGHT=800 node generate.js    # writes output/dashboard.png + meta.txt
 ```
 

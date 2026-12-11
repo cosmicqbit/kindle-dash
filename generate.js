@@ -24,6 +24,7 @@
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 
@@ -253,9 +254,11 @@ function buildTokens(aladhan, weather, hijri) {
   }
 
   // --- prohibited times ---
+  // After Fajr: [exact Sunrise] – [Sunrise + 20 min]
+  const afterFajrEnd = sunrise + 20;
+  const afterFajr = `${fmt12(sunrise).t} – ${fmt12(afterFajrEnd).full}`;
   // Zawāl: [Dhuhr - 15 min] – [exact Dhuhr]
   const zawalStart = prayers.DHUHR - 15;
-  const afterFajr = `until ${fmt12(sunrise).full}`;
   const zawal = `${fmt12(zawalStart).t} – ${fmt12(prayers.DHUHR).full}`;
   // Before Maghrib: [Maghrib - 20 min] – [exact Maghrib]
   const beforeMaghribStart = prayers.MAGHRIB - 20;
@@ -292,7 +295,7 @@ function buildTokens(aladhan, weather, hijri) {
     WX_LOW: String(lo),
     SUNRISE: fmt12(sunrise).full,
     SUNSET: fmt12(sunset).full,
-    AFTER_FAJR: afterFajr.replace('until ', ''),
+    AFTER_FAJR: afterFajr,
     ZAVAL: zawal,
     BEFORE_MAGHRIB: beforeMaghrib,
     SUHOOR: suhoor,
@@ -412,7 +415,13 @@ async function main() {
   console.log(`[done] ${outPath} (${meta.width}x${meta.height}, ${meta.channels} channel(s), ${(png.length / 1024).toFixed(0)} KB) | day ${renderDay} (${renderIso})`);
 }
 
-main().catch((err) => {
-  console.error('[fatal]', err);
-  process.exitCode = 1;
-});
+export { buildTokens, injectTemplate };
+
+// Render only when run as a script (`node generate.js`), not when a test
+// imports this file for buildTokens / injectTemplate.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((err) => {
+    console.error('[fatal]', err);
+    process.exitCode = 1;
+  });
+}
