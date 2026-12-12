@@ -134,10 +134,24 @@ permissions → Read and write** (the workflow requests `contents: write`
 explicitly).
 
 > ⚠️ **GitHub's scheduler is best-effort** — during high load it drops queued
-> `schedule` runs entirely (observed: only 2 of ~46 fired over one night,
-> leaving the dashboard stale). The `*/10` cadence is mitigation, not a cure;
-> the device also self-heals *within a day* because it keeps polling
-> `meta.txt` and fetches the moment the new day's render appears.
+> `schedule` runs entirely. Measured over 2026-12-08 → 12-12: **7 scheduled
+> runs out of ~576 ten-minute slots (≈99% dropped)**, including a 9-hour gap
+> overnight on 11→12 Dec that left the dashboard a day stale. The `*/10`
+> cadence is mitigation, not a cure; the device also self-heals *within a day*
+> because it keeps polling `meta.txt` and fetches the moment the new day's
+> render appears.
+>
+> **Consequence for the day marker:** because publication can lag a whole day,
+> an icon tap must never advance `last-fetched-day` on a stale image — that
+> would silence every cron retry until midnight. `update.sh` only stamps the
+> marker when the published `meta.txt` day matches the device's day (pinned by
+> `update.test.js`). A stale tap paints the old image and leaves cron free to
+> keep retrying.
+>
+> If the staleness becomes routine, publish from a reliable scheduler instead
+> of relying on `schedule` — any machine with `node` can run `npm run generate`
+> and commit `output/`, and `workflow_dispatch` (`gh workflow run`) remains the
+> manual override.
 
 Keep the repo **public** so the Kindle can fetch without auth.
 
@@ -203,7 +217,9 @@ that is fine.)
    survives a reboot on this jailbreak.
 3. Day bookkeeping: IST day number from the epoch; on cron slots, exits
    silently once today's fetch happened; otherwise polls `meta.txt` until the
-   new day's render is published, then fetches.
+   new day's render is published, then fetches. The day marker advances only
+   when the fetched render's `meta.txt` day matches today — a stale icon-tap
+   fetch paints but does not stamp, so cron keeps retrying.
 4. **Repaint guard**: reads `com.lab126.appmgrd activeApp` and skips the
    repaint while you're in a reader/store/browser app (icon taps always
    paint). After a *reboot*, if the framework restored the scriptlet "book"

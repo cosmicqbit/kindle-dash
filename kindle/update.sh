@@ -26,21 +26,27 @@
 MODE="${1:-cron}"
 URL="https://raw.githubusercontent.com/cosmicqbit/kindle-dash/main/output/dashboard.png"
 META_URL="https://raw.githubusercontent.com/cosmicqbit/kindle-dash/main/output/meta.txt"
-TMP="/tmp/dashboard.png"
-META="/tmp/dashboard.meta"
-STATE="/mnt/us/dashboard/last-fetched-day"
-LOG="/mnt/us/dashboard/last-update.log"
-SS_DIR="/usr/share/blanket/screensaver"
-SS_STAGE="/mnt/us/dashboard/ss_dashboard.png"
+# Paths are overridable only so the script can be exercised by `npm test` on a
+# machine that is not a Kindle; on the device the defaults are exactly the
+# real locations.
+BASE="${KINDLE_DASH_BASE:-/mnt/us/dashboard}"
+RUN="${KINDLE_DASH_RUN:-/tmp}"
+UPSTART_CONF="${KINDLE_DASH_UPSTART_CONF:-/etc/upstart/dashboard.conf}"
+SS_DIR="${KINDLE_DASH_SS_DIR:-/usr/share/blanket/screensaver}"
+TMP="$RUN/dashboard.png"
+META="$RUN/dashboard.meta"
+STATE="$BASE/last-fetched-day"
+LOG="$BASE/last-update.log"
+SS_STAGE="$BASE/ss_dashboard.png"
 
 log() { echo "$(date '+%F %T') [$MODE] $*" >> "$LOG"; }
 
 # --- self-healing rootfs install: keep /etc/upstart/dashboard.conf (crond +
 # --- wake-watcher supervisor) identical to the staged copy. This restores
 # --- itself automatically after OTA firmware updates wipe the rootfs copy.
-if ! cmp -s /etc/upstart/dashboard.conf /mnt/us/dashboard/dashboard.conf; then
+if ! cmp -s "$UPSTART_CONF" "$BASE/dashboard.conf"; then
   mount -o remount,rw / 2>/dev/null
-  cp /mnt/us/dashboard/dashboard.conf /etc/upstart/dashboard.conf 2>/dev/null
+  cp "$BASE/dashboard.conf" "$UPSTART_CONF" 2>/dev/null
   mount -o remount,ro / 2>/dev/null
   log "upstart job installed/updated"
   # restart out-of-band: this script runs under that very job. NOTE: a plain
@@ -121,10 +127,20 @@ if [ "$need_net" = "1" ]; then
   done
 fi
 
-# --- Step 3: fetch the PNG when this run is supposed to
+# --- Step 3: fetch. `fresh` means "the image in $TMP is today's render";
+# --- only a fresh image may advance the day marker or the sleep wallpaper.
+# --- An unconditional fetch (boot/launch) still learns the published day
+# --- from meta.txt FIRST: if a newer publish lands between the two
+# --- downloads the day marker stays behind and cron simply retries, which
+# --- costs one fetch — the other order would stamp a day that was never
+# --- actually downloaded and silence the retries until midnight.
+fresh=0
 if [ "$fetch" = "1" ]; then
   # Retry with -k for firmware with outdated CA bundles.
+  curl -sL --max-time 30 "$META_URL" -o "$META" || curl -skL --max-time 30 "$META_URL" -o "$META"
+  RENDER_DAY="$(sed -n 's/^day=//p' "$META" 2>/dev/null | head -n1)"
   curl -sL --max-time 60 "$URL" -o "$TMP" || curl -skL --max-time 60 "$URL" -o "$TMP"
+  [ "$RENDER_DAY" = "$IST_DAY" ] && fresh=1
 elif [ "$need_net" = "1" ]; then
   # wake/cron mid-day: pull the tiny meta file and see whether the new
   # day's render has been published yet
@@ -133,6 +149,7 @@ elif [ "$need_net" = "1" ]; then
   if [ "$RENDER_DAY" = "$IST_DAY" ]; then
     fetch=1
     curl -sL --max-time 60 "$URL" -o "$TMP" || curl -skL --max-time 60 "$URL" -o "$TMP"
+    fresh=1
   elif [ "$MODE" = "cron" ]; then
     log "waiting: day $IST_DAY not published yet (meta: ${RENDER_DAY:-none})"
     exit 0
@@ -204,9 +221,13 @@ if [ -s "$TMP" ]; then
     eips -c
     eips -g "$TMP"
     log "ok $(wc -c < "$TMP") bytes"
-    if [ "$fetch" = "1" ]; then
+    # Day marker / sleep wallpaper advance ONLY on a confirmed-today image;
+    # painting a stale one must leave cron free to retry later today.
+    if [ "$fresh" = "1" ]; then
       echo "$IST_DAY" > "$STATE"
       refresh_sleep_image
+    elif [ "$fetch" = "1" ]; then
+      log "painted non-today render; day $IST_DAY stays unfetched"
     fi
   else
     log "skip repaint: active app '$ACTIVE'"
